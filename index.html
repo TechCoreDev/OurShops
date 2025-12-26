@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pamko — Nos Boutiques</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+
+  <style>
+    :root{
+      --bg:#070A12;
+      --panel:rgba(255,255,255,.06);
+      --stroke:rgba(255,255,255,.10);
+      --text:#EAF0FF;
+      --muted:rgba(234,240,255,.70);
+
+      --accent:#79FF86;
+      --accent2:#F7B9FF;
+      --accent3:#6EA8FF;
+
+      --radius:22px;
+      --radius2:18px;
+      --shadow: 0 20px 60px rgba(0,0,0,.55);
+      --glow: 0 0 0 1px rgba(121,255,134,.20), 0 0 30px rgba(121,255,134,.12);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background:
+        radial-gradient(1200px 600px at 20% -10%, rgba(110,168,255,.25), transparent 60%),
+        radial-gradient(900px 500px at 90% 0%, rgba(247,185,255,.18), transparent 55%),
+        radial-gradient(900px 700px at 50% 110%, rgba(121,255,134,.16), transparent 60%),
+        linear-gradient(180deg, #050711, #070A12 40%, #060814);
+      overflow-x:hidden;
+    }
+
+    .container{max-width:1440px;margin:0 auto;padding:18px 16px 26px}
+    .header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px}
+    .brand{display:flex;flex-direction:column;gap:6px}
+    .brand h1{
+      margin:0;font-size:22px;letter-spacing:.02em;font-weight:950;text-transform:uppercase;
+      display:flex;gap:10px;align-items:center
+    }
+    .badge{
+      font-size:12px;padding:6px 10px;border-radius:999px;
+      background: rgba(121,255,134,.12);
+      border:1px solid rgba(121,255,134,.25);
+      color: rgba(234,240,255,.92);
+    }
+    .brand p{margin:0;color:var(--muted);font-weight:700}
+
+    .topbar{
+      position:sticky;top:0;z-index:20;
+      margin:12px 0 14px;
+      padding:12px;
+      border-radius:var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    }
+
+    .btn{
+      border:0;cursor:pointer;user-select:none;
+      padding:14px 18px;border-radius:999px;
+      font-weight:950;letter-spacing:.02em;text-transform:uppercase;
+      color:#06110A;
+      background: linear-gradient(135deg, var(--accent), rgba(121,255,134,.70));
+      box-shadow: 0 10px 30px rgba(121,255,134,.12);
+      display:inline-flex;align-items:center;gap:10px;white-space:nowrap;
+    }
+    .btn:active{transform:translateY(1px)}
+    .btn-geo{flex:1 1 520px;justify-content:center}
+    .target{
+      width:18px;height:18px;border-radius:999px;border:2px solid rgba(6,17,10,.75);
+      position:relative;display:inline-block;
+    }
+    .target:before{content:"";position:absolute;inset:3px;border:2px solid rgba(6,17,10,.75);border-radius:999px}
+    .or{font-weight:900;opacity:.85;color: rgba(234,240,255,.85)}
+    .search{flex:0 0 440px;display:flex;gap:10px;align-items:center}
+    .input{
+      width:100%;padding:14px 16px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.25);
+      color: var(--text);
+      font-weight:900;outline:none;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.25);
+    }
+    .input::placeholder{color: rgba(234,240,255,.55)}
+    .btn-ok{
+      background: linear-gradient(135deg, rgba(110,168,255,1), rgba(247,185,255,.85));
+      color:#0b1022;
+      box-shadow: 0 12px 34px rgba(110,168,255,.14);
+    }
+
+    .layout{
+      display:grid;
+      grid-template-columns: 430px 1fr;
+      gap: 14px;
+      min-height: 790px;
+      height: 790px;
+    }
+
+    .panel{
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      border:1px solid var(--stroke);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+    .panel:before{
+      content:"";
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(600px 180px at 30% 0%, rgba(121,255,134,.18), transparent 70%),
+        radial-gradient(520px 200px at 90% 10%, rgba(247,185,255,.14), transparent 60%);
+      pointer-events:none;
+      opacity:.85;
+    }
+
+    .list-wrap{padding:10px;position:relative;z-index:1;height:100%}
+    .list-inner{height:100%;overflow:auto;padding:4px;scrollbar-width:thin}
+    .empty{display:none;padding:14px 10px;font-weight:900;color: rgba(234,240,255,.75)}
+
+    .card{
+      background: rgba(0,0,0,.28);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius2);
+      padding: 14px;
+      display:flex;
+      gap: 12px;
+      margin: 10px 0;
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .card:hover{
+      transform: translateY(-1px);
+      border-color: rgba(121,255,134,.22);
+      background: rgba(0,0,0,.34);
+      box-shadow: var(--glow);
+    }
+    .pin{
+      width:44px;height:44px;border-radius:16px;
+      display:grid;place-items:center;
+      background: rgba(121,255,134,.12);
+      border:1px solid rgba(121,255,134,.18);
+      flex: 0 0 44px;
+    }
+    .title{margin:0 0 6px 0;font-weight:950;letter-spacing:.02em;text-transform:uppercase;line-height:1.15;font-size:14px}
+    .sub{margin:0 0 6px 0;font-weight:900;color: rgba(234,240,255,.80);font-size:13px}
+    .addr{margin:0 0 10px 0;font-weight:850;color: rgba(234,240,255,.65);line-height:1.35;font-size:13px}
+
+    .meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+    .chip{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:8px 10px;border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+      color: rgba(234,240,255,.90);
+      font-weight:950;font-size:12px;text-decoration:none;
+    }
+
+    .open{color: rgba(121,255,134,.95)}
+    .closed{color: rgba(255,140,140,.92)}
+    .statusline{
+      margin:0 0 10px 0;
+      font-weight: 950;
+      letter-spacing:.02em;
+      display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+    }
+    .tag{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:8px 10px;border-radius:999px;
+      background: rgba(0,0,0,.22);
+      border:1px solid rgba(255,255,255,.10);
+      font-weight:950;font-size:12px;color: rgba(234,240,255,.85);
+    }
+    .tag-public{border-color: rgba(247,185,255,.25); background: rgba(247,185,255,.10)}
+    .tag-soon{border-color: rgba(110,168,255,.28); background: rgba(110,168,255,.12)}
+
+    .cta{
+      width:100%;
+      border:0;cursor:pointer;
+      padding:12px 14px;border-radius:999px;
+      text-transform:uppercase;font-weight:950;letter-spacing:.03em;
+      background: linear-gradient(135deg, var(--accent), rgba(121,255,134,.72));
+      color:#06110A;
+    }
+    .cta[disabled]{
+      opacity:.45;
+      cursor:not-allowed;
+      filter: grayscale(.2);
+    }
+
+    .map-wrap{height:100%;position:relative;z-index:1}
+    #map{height:100%;width:100%}
+    .leaflet-container{background:#0b1022 !important;outline:none}
+    .leaflet-control-zoom a{
+      background: rgba(0,0,0,.45) !important;
+      color: rgba(234,240,255,.9) !important;
+      border: 1px solid rgba(255,255,255,.12) !important;
+      backdrop-filter: blur(10px);
+    }
+    .leaflet-control-attribution{
+      background: rgba(0,0,0,.35) !important;
+      color: rgba(234,240,255,.7) !important;
+      border-radius: 12px;
+      border:1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(10px);
+    }
+
+    @media (max-width: 980px){
+      .layout{grid-template-columns:1fr;grid-template-rows:auto 420px;height:auto;min-height:auto}
+      .search{flex:1 1 100%}
+      .or{display:none}
+      .list-inner{max-height:520px}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!--<div class="header">
+      <div class="brand">
+        <h1>PAMKO — NOS BOUTIQUES <span class="badge">Locator</span></h1>
+        <p>Géolocalise-toi ou cherche une ville pour voir la boutique la plus proche.</p>
+      </div>
+    </div>-->
+
+    <div class="topbar">
+      <button class="btn btn-geo" id="geoBtn">ME GÉOLOCALISER <span class="target"></span></button>
+      <div class="or">ou</div>
+      <div class="search">
+        <input class="input" id="q" placeholder="Saisir une ville (ex: Paris, Serris, Créteil)" />
+        <button class="btn btn-ok" id="okBtn">OK</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <!-- LIST -->
+      <div class="panel">
+        <div class="list-wrap">
+          <div class="list-inner" id="list"></div>
+          <div class="empty" id="empty">Aucune boutique trouvée.</div>
+        </div>
+      </div>
+
+      <!-- MAP -->
+      <div class="panel">
+        <div class="map-wrap">
+          <div id="map"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ========= PHONE (Pamko) =========
+  const PAMKO_PHONE = "+33750053508";
+  const PAMKO_PHONE_DISPLAY = "+33 7 50 05 35 08";
+  const PAMKO_TEL_LINK = "tel:+33750053508";
+
+  // ========= STORES =========
+  // Horaires: minutes (ex: 10:00 => 600)
+  const STORES = [
+    {
+      name: "Pamko - Atelier Lab",
+      subtitle: "Fermé au public",
+      address1: "4 Allée Louise Bourgeois",
+      address2: "",
+      city: "92140 Clamart",
+      // pas de google map => on garde marker (approx)
+      lat: 48.80299,
+      lng: 2.26692,
+      mapsUrl: "",
+      storeUrl: "",
+      closedPublic: true,
+      schedule: null
+    },
+    {
+      name: "Pamko - Beaugrenelle",
+      subtitle: "Centre Commercial Beaugrenelle",
+      address1: "12 Rue Linois",
+      address2: "",
+      city: "75015 Paris",
+      lat: 48.8481936,
+      lng: 2.2823106,
+      mapsUrl: "https://maps.app.goo.gl/5tGdWGf3LdkSD14A7",
+      storeUrl: "https://pamko.tech",
+      closedPublic: false,
+      schedule: {
+        monSat: { open: 600, close: 1200 },  // 10:00 - 20:00
+        sun:    { open: 660, close: 1200 }   // 11:00 - 20:00
+      }
+    },
+    {
+      name: "Pamko - Val d'Europe",
+      subtitle: "Centre Commercial Val d'Europe",
+      address1: "14 Cr du Danube C.C",
+      address2: "",
+      city: "77711 Serris",
+      lat: 48.8525527,
+      lng: 2.7789323,
+      mapsUrl: "https://maps.app.goo.gl/QC15rmdsK9q6xkiT8",
+      storeUrl: "https://pamko.tech",
+      closedPublic: false,
+      schedule: {
+        monSat: { open: 600, close: 1230 },  // 10:00 - 20:30
+        sun:    { open: 600, close: 1200 }   // 10:00 - 20:00
+      }
+    },
+    {
+      name: "Pamko - Créteil Soleil",
+      subtitle: "Centre Commercial Régional Créteil-Soleil",
+      address1: "Niveau 1",
+      address2: "",
+      city: "94000 Créteil",
+      lat: 48.7791073,
+      lng: 2.4558833,
+      mapsUrl: "https://maps.app.goo.gl/81gMjtyMeT6NWt1NA",
+      storeUrl: "https://pamko.tech",
+      closedPublic: false,
+      schedule: {
+        monSat: { open: 600, close: 1230 },  // 10:00 - 20:30
+        sun:    { open: 660, close: 1140 }   // 11:00 - 19:00
+      }
+    }
+  ];
+
+  // ========= UTILS =========
+  const $ = (s)=>document.querySelector(s);
+
+  function normalize(str){
+    return (str||"").toString()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .toLowerCase().trim();
+  }
+  function storeText(s){
+    return normalize([s.name,s.subtitle,s.address1,s.address2,s.city].filter(Boolean).join(" "));
+  }
+  function haversineKm(a,b){
+    const R=6371;
+    const dLat=(b.lat-a.lat)*Math.PI/180;
+    const dLon=(b.lng-a.lng)*Math.PI/180;
+    const lat1=a.lat*Math.PI/180;
+    const lat2=b.lat*Math.PI/180;
+    const h=Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+    return 2*R*Math.asin(Math.sqrt(h));
+  }
+  function escapeHtml(str){
+    return String(str||"")
+      .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;").replaceAll("'","&#039;");
+  }
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function minToHHMM(m){
+    const h = Math.floor(m/60), mm = m%60;
+    return `${pad2(h)}h${pad2(mm)}`;
+  }
+
+  function getParisNow(){
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris",
+      weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+    }).formatToParts(now);
+
+    const w = parts.find(p=>p.type==="weekday")?.value || "";
+    const hh = parseInt(parts.find(p=>p.type==="hour")?.value || "0",10);
+    const mm = parseInt(parts.find(p=>p.type==="minute")?.value || "0",10);
+
+    const mapDay = { "lun.":1,"mar.":2,"mer.":3,"jeu.":4,"ven.":5,"sam.":6,"dim.":0 };
+    const day = mapDay[w] ?? now.getDay();
+
+    return { day, minutes: hh*60+mm };
+  }
+
+  function getOpenState(store){
+    if(store.closedPublic) return { state: "CLOSED_PUBLIC" };
+    if(!store.schedule) return { state: "NO_HOURS" };
+
+    const { day, minutes } = getParisNow();
+    const isSunday = (day === 0);
+
+    const rule = isSunday ? store.schedule.sun : store.schedule.monSat;
+    if(!rule) return { state:"NO_HOURS" };
+
+    const open = rule.open, close = rule.close;
+    const isOpen = minutes >= open && minutes < close;
+
+    return {
+      state: isOpen ? "OPEN" : "CLOSED",
+      open, close,
+      text: isOpen ? `OUVERT • Ferme à ${minToHHMM(close)}` : `FERMÉ • Ouvre à ${minToHHMM(open)}`
+    };
+  }
+
+  // ========= MAP =========
+  let map, markersLayer, userMarker;
+  let userPos = null;
+
+  function initMap(){
+    map = L.map("map", { zoomControl:true, attributionControl:true })
+      .setView([48.8566, 2.3522], 11);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19 }).addTo(map);
+    markersLayer = L.layerGroup().addTo(map);
+
+    render(STORES);
+    fitTo(STORES);
+  }
+
+  function fitTo(items){
+    const valid = items.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+    if(!valid.length) return;
+    const b = L.latLngBounds(valid.map(s=>[s.lat,s.lng]));
+    map.fitBounds(b.pad(0.18));
+  }
+
+  function setMarkers(items){
+    markersLayer.clearLayers();
+    items.forEach((s, idx)=>{
+      if(!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) return;
+      const m = L.marker([s.lat, s.lng]).addTo(markersLayer);
+      m.bindPopup(`<b>${escapeHtml(s.name)}</b><br>${escapeHtml(s.address1)}<br>${escapeHtml(s.city)}`);
+      m.on("click", ()=>{
+        const card = document.querySelector(`[data-card="${idx}"]`);
+        if(card) card.scrollIntoView({behavior:"smooth", block:"nearest"});
+      });
+    });
+  }
+
+  // ========= LIST =========
+  function render(items){
+    const list = $("#list");
+    const empty = $("#empty");
+    list.innerHTML = "";
+
+    if(!items.length){
+      empty.style.display = "block";
+      setMarkers([]);
+      return;
+    }
+    empty.style.display = "none";
+
+    const itemsWithDistance = items.map(s => ({
+      ...s,
+      distanceKm: userPos ? haversineKm(userPos, {lat:s.lat, lng:s.lng}) : null
+    }));
+
+    itemsWithDistance.forEach((s, idx)=>{
+      const openState = getOpenState(s);
+
+      let statusHtml = "";
+      if(openState.state === "OPEN") {
+        statusHtml = `<span class="tag open">🟢 ${escapeHtml(openState.text)}</span>`;
+      } else if(openState.state === "CLOSED") {
+        statusHtml = `<span class="tag closed">🔴 ${escapeHtml(openState.text)}</span>`;
+      }
+
+      const publicHtml = s.closedPublic ? `<span class="tag tag-public">🚫 Fermé au public</span>` : "";
+      const hoursHtml = s.schedule
+        ? `<span class="tag">🕒 Lun–Sam: ${minToHHMM(s.schedule.monSat.open)}–${minToHHMM(s.schedule.monSat.close)} • Dim: ${minToHHMM(s.schedule.sun.open)}–${minToHHMM(s.schedule.sun.close)}</span>`
+        : `<span class="tag">🕒 Horaires non disponibles</span>`;
+
+      const canOpen = !!(s.mapsUrl || s.storeUrl);
+      const btnUrl = (s.mapsUrl || s.storeUrl || "");
+
+      const card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("data-card", idx);
+      card.innerHTML = `
+        <div class="pin">📍</div>
+        <div>
+          <p class="title">${escapeHtml(s.name)}</p>
+          ${s.subtitle ? `<p class="sub">${escapeHtml(s.subtitle)}</p>` : ""}
+          <p class="addr">
+            ${escapeHtml(s.address1)}${s.address2 ? "<br>"+escapeHtml(s.address2) : ""}<br>
+            ${escapeHtml(s.city)}
+          </p>
+
+          <div class="meta">
+            ${s.distanceKm != null ? `<span class="chip">📏 ${s.distanceKm.toFixed(1)} km</span>` : ""}
+            <a class="chip" href="${PAMKO_TEL_LINK}">📞 ${escapeHtml(PAMKO_PHONE_DISPLAY)}</a>
+            ${s.mapsUrl ? `<a class="chip" target="_blank" rel="noopener" href="${escapeHtml(s.mapsUrl)}">🗺️ Google Maps</a>` : ""}
+          </div>
+
+          <p class="statusline">
+            ${statusHtml}
+            ${publicHtml}
+          </p>
+
+          <p class="statusline" style="margin-top:-2px;">
+            ${hoursHtml}
+          </p>
+
+          <button class="cta" type="button" ${canOpen ? "" : "disabled"} data-open="${escapeHtml(btnUrl)}">
+            ACCÉDER À LA BOUTIQUE
+          </button>
+        </div>
+      `;
+
+      card.querySelector("[data-open]")?.addEventListener("click", (e)=>{
+        const url = e.currentTarget.getAttribute("data-open");
+        if(url) window.open(url, "_blank", "noopener");
+      });
+
+      card.addEventListener("mouseenter", ()=>{
+        const marker = markersLayer.getLayers()[idx];
+        if(marker) marker.openPopup();
+      });
+
+      list.appendChild(card);
+    });
+
+    setMarkers(itemsWithDistance);
+  }
+
+  // ========= FILTER =========
+  function applyFilter(){
+    const q = normalize($("#q").value);
+    let items = STORES;
+
+    if(q) items = STORES.filter(s => storeText(s).includes(q));
+
+    if(userPos){
+      items = [...items].sort((a,b)=>{
+        const da = haversineKm(userPos,{lat:a.lat,lng:a.lng});
+        const db = haversineKm(userPos,{lat:b.lat,lng:b.lng});
+        return da-db;
+      });
+    }
+
+    render(items);
+
+    const first = items.find(s => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+    if(first){
+      map.setView([first.lat, first.lng], Math.max(map.getZoom(), 12));
+    }
+  }
+
+  // ========= EVENTS =========
+  $("#okBtn").addEventListener("click", applyFilter);
+  $("#q").addEventListener("keydown", (e)=>{ if(e.key==="Enter") applyFilter(); });
+
+  $("#geoBtn").addEventListener("click", ()=>{
+    if(!navigator.geolocation){
+      alert("La géolocalisation n'est pas disponible sur cet appareil.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition((pos)=>{
+      userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+
+      if(userMarker) userMarker.remove();
+      userMarker = L.circleMarker([userPos.lat, userPos.lng], { radius: 9 }).addTo(map);
+
+      applyFilter();
+      map.setView([userPos.lat, userPos.lng], 12);
+    }, ()=>{
+      alert("Impossible d'obtenir votre position. Active la localisation puis réessaie.");
+    }, { enableHighAccuracy:true, timeout:8000 });
+  });
+
+  // Refresh open/closed every minute (keeps same filter)
+  setInterval(()=>{ applyFilter(); }, 60 * 1000);
+
+  // Init after Leaflet loaded
+  (function waitLeaflet(){
+    if(window.L && window.L.map) initMap();
+    else setTimeout(waitLeaflet, 30);
+  })();
+</script>
+</body>
+</html>
